@@ -36,7 +36,11 @@ function pickIn(layer: number, index: number): Selection {
     : { kind: 'node', level: layer - 1, node: index };
 }
 
-const controlName = (c: Element | null) => c?.getAttribute('aria-label') ?? c?.textContent ?? '';
+/** Names a control across rebuilds; segmented buttons share labels, so their group counts too. */
+function controlName(c: Element | null): string {
+  const group = c?.closest('[role="group"]')?.getAttribute('aria-label') ?? '';
+  return `${group}/${c?.getAttribute('aria-label') ?? c?.textContent ?? ''}`;
+}
 
 /** Everything that changes which controls exist; other edits refresh them in place. */
 function structureKey({ selection, piece, voice }: State): string {
@@ -174,7 +178,9 @@ export function workspace(store: Store, player: Player) {
   function restoreFocus(name: string): void {
     const controls = [...root.querySelectorAll<HTMLElement>('button, input, select')];
     const same = controls.find((c) => controlName(c) === name && !c.matches(':disabled'));
-    (same ?? root.querySelector<HTMLElement>('[aria-pressed="true"]'))?.focus();
+    (same ?? root.querySelector<HTMLElement>('[aria-pressed="true"]'))?.focus({
+      preventScroll: true,
+    });
   }
 
   function update(s: State): void {

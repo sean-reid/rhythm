@@ -158,6 +158,25 @@ test.describe('workspace', () => {
     await page.keyboard.press('Enter');
     await expect(named(page, 'more patterns')).toBeDisabled();
     await expect(named(page, 'patterns')).toBeFocused();
+    const perBeat = page.getByRole('group', { name: 'steps per beat' });
+    await perBeat.getByRole('button', { name: '4' }).focus();
+    await page.keyboard.press('l');
+    await expect(named(page, 'level 2')).toBeVisible();
+    await expect(perBeat.getByRole('button', { name: '4' })).toBeFocused();
+  });
+
+  test('losing the focused control leaves the rows in place', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 500 });
+    await open(page);
+    const remove = named(page, 'remove perc');
+    await remove.scrollIntoViewIfNeeded();
+    await remove.focus();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    const rowTop = async () => (await named(page, 'remove hat').boundingBox())?.y ?? NaN;
+    const before = await rowTop();
+    await page.keyboard.press('Enter');
+    await expect(remove).toHaveCount(0);
+    expect(Math.abs((await rowTop()) - before)).toBeLessThan(2);
   });
 
   test('looping survives removing what is looped', async ({ page }) => {
