@@ -43,14 +43,16 @@ export class Store {
     for (const fn of this.listeners) fn(this.state, prev);
   }
 
-  /** Apply an engine edit; the mix arrays follow the voice list. */
+  /** Apply an engine edit; mute and solo follow their voice. */
   edit(fn: (p: Piece) => Piece): void {
     const piece = fn(this.state.piece);
     if (piece === this.state.piece) return;
     const patch: Partial<State> = { piece };
-    if (piece.voices.length !== this.state.muted.length) {
-      patch.muted = piece.voices.map((_, i) => this.state.muted[i] ?? false);
-      if (this.state.solo !== null && this.state.solo >= piece.voices.length) patch.solo = null;
+    const { piece: prev, muted, solo } = this.state;
+    if (piece.voices.join() !== prev.voices.join()) {
+      patch.muted = piece.voices.map((v) => muted[prev.voices.indexOf(v)] ?? false);
+      const soloed = solo === null ? -1 : piece.voices.findIndex((v) => v === prev.voices[solo]);
+      patch.solo = soloed < 0 ? null : soloed;
     }
     this.set(patch);
   }
