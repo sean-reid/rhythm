@@ -45,6 +45,9 @@ function outstanding(page: Page) {
   });
 }
 
+/** Covers the first play, which fetches and decodes every sample. */
+const LOAD = { timeout: 15_000 };
+
 const play = (page: Page) => page.getByRole('button', { name: 'play', exact: true });
 const pause = (page: Page) => page.getByRole('button', { name: 'pause', exact: true });
 
@@ -55,7 +58,9 @@ test.describe('playback', () => {
     for (let round = 0; round < 3; round++) {
       await play(page).click();
       const before = (await outstanding(page)).count;
-      await expect.poll(async () => (await outstanding(page)).count).toBeGreaterThan(before + 4);
+      await expect
+        .poll(async () => (await outstanding(page)).count, LOAD)
+        .toBeGreaterThan(before + 4);
       await pause(page).click();
       const paused = await outstanding(page);
       expect(paused.seconds).toBeLessThan(0.05);
@@ -79,7 +84,7 @@ test.describe('playback', () => {
     expect((await outstanding(page)).count).toBe(0);
 
     await button.click();
-    await expect.poll(async () => (await outstanding(page)).count).toBeGreaterThan(0);
+    await expect.poll(async () => (await outstanding(page)).count, LOAD).toBeGreaterThan(0);
     await pause(page).click();
     const { count } = await outstanding(page);
     await page.waitForTimeout(500);
@@ -87,6 +92,7 @@ test.describe('playback', () => {
   });
 
   test('changing the kit while samples load still starts', async ({ page }) => {
+    await recordHits(page);
     await page.route('**/kits/acoustic/**', async (route) => {
       await new Promise((done) => setTimeout(done, 400));
       await route.continue();
@@ -98,7 +104,8 @@ test.describe('playback', () => {
     await page.goto('/');
     await page.locator('button.play').click();
     await page.getByRole('button', { name: 'electronic' }).click();
-    await expect(pause(page)).toBeVisible();
+    await expect(pause(page)).toBeVisible(LOAD);
+    await expect.poll(async () => (await outstanding(page)).count, LOAD).toBeGreaterThan(0);
   });
 
   test('a failed sample load is reported and can be retried', async ({ page }) => {
@@ -108,7 +115,7 @@ test.describe('playback', () => {
     await expect(page.getByText('sounds failed to load')).toBeVisible();
     await page.unroute('**/kits/**');
     await play(page).click();
-    await expect(pause(page)).toBeVisible();
+    await expect(pause(page)).toBeVisible(LOAD);
   });
 
   test('edits to levels, voices, and tempo keep playback running', async ({ page }) => {
@@ -117,7 +124,7 @@ test.describe('playback', () => {
     await recordHits(page);
     await page.goto('/');
     await play(page).click();
-    await expect.poll(async () => (await outstanding(page)).count).toBeGreaterThan(4);
+    await expect.poll(async () => (await outstanding(page)).count, LOAD).toBeGreaterThan(4);
     await page.getByRole('button', { name: 'add level' }).click();
     await page.getByRole('button', { name: 'remove kick' }).evaluate((b) => {
       (b as HTMLButtonElement).click();
@@ -125,7 +132,7 @@ test.describe('playback', () => {
     await page.getByLabel('bpm').focus();
     await page.keyboard.press('Shift+ArrowUp');
     const { count } = await outstanding(page);
-    await expect.poll(async () => (await outstanding(page)).count).toBeGreaterThan(count + 4);
+    await expect.poll(async () => (await outstanding(page)).count, LOAD).toBeGreaterThan(count + 4);
     expect(errors).toEqual([]);
   });
 });
