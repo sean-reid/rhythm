@@ -126,9 +126,7 @@ test.describe('playback', () => {
     await play(page).click();
     await expect.poll(async () => (await outstanding(page)).count, LOAD).toBeGreaterThan(4);
     await page.getByRole('button', { name: 'add level' }).click();
-    await page.getByRole('button', { name: 'remove kick' }).evaluate((b) => {
-      (b as HTMLButtonElement).click();
-    });
+    await page.getByRole('button', { name: 'remove kick' }).click();
     await page.getByLabel('bpm').focus();
     await page.keyboard.press('Shift+ArrowUp');
     const { count } = await outstanding(page);
@@ -164,22 +162,5 @@ test.describe('controls', () => {
     await expect(bars.getByRole('button', { name: '64' })).toHaveAttribute('aria-pressed', 'true');
     await expect(bars.getByRole('button', { name: '16' })).toHaveAttribute('aria-pressed', 'false');
     await page.screenshot({ path: info.outputPath('export.png') });
-  });
-
-  test('an open editor follows added voices and levels', async ({ page }, info) => {
-    await page.goto('/');
-    const canvas = page.locator('canvas');
-    const box = await canvas.boundingBox();
-    if (!box) throw new Error('no canvas');
-    await canvas.click({ position: { x: box.width * 0.5, y: box.height - 10 } });
-    await page.getByLabel('add voice').selectOption('clap', { force: true });
-    await expect(page.getByRole('heading', { name: 'clap' })).toBeAttached();
-    await page.getByRole('button', { name: 'close editor' }).click();
-    await page.keyboard.press('l');
-    await canvas.click({ position: { x: box.width * 0.6, y: 8 } });
-    await expect(page.getByText('over L2 nodes')).toBeVisible();
-    await page.keyboard.press('l');
-    await expect(page.getByText('over L3 nodes')).toBeVisible();
-    await page.screenshot({ path: info.outputPath('editor.png') });
   });
 });

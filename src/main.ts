@@ -1,10 +1,11 @@
 import { Player } from './audio/player';
-import { Store } from './store';
-import { footer, header, overlays } from './ui/controls';
+import { holdOf, Store } from './store';
+import { dialogs } from './ui/dialogs';
 import { el } from './ui/dom';
-import { editor } from './ui/editor';
 import { bindKeys } from './ui/keys';
 import { lanes } from './ui/lanes';
+import { transport } from './ui/transport';
+import { workspace } from './ui/workspace';
 import { pieceFromLocation, syncLocation } from './url';
 
 async function boot(): Promise<void> {
@@ -14,21 +15,16 @@ async function boot(): Promise<void> {
   const store = new Store(piece);
   const player = new Player(piece);
 
-  const head = header(store, player);
+  const head = transport(store, player);
   const timeline = lanes(store, player);
-  const panel = editor(store, player);
-  const foot = footer(store);
-  const dialogs = overlays(store);
-
-  const main = el('main', {}, timeline.el, panel.el);
-  app.append(head.el, main, foot.el, ...dialogs.els);
+  const editor = workspace(store, player);
+  const overlays = dialogs(store);
+  app.append(head.el, el('main', {}, timeline.el, editor.el), ...overlays.els);
 
   const paint = () => {
-    main.classList.toggle('has-panel', store.state.selection !== null);
     head.update(store.state);
-    foot.update(store.state);
-    panel.update(store.state);
-    dialogs.update(store.state);
+    editor.update(store.state);
+    overlays.update(store.state);
     timeline.draw();
   };
 
@@ -39,13 +35,16 @@ async function boot(): Promise<void> {
     }
     if (s.muted !== prev.muted || s.solo !== prev.solo)
       player.setMix({ muted: s.muted, solo: s.solo });
+    const hold = holdOf(s);
+    if (hold?.layer !== player.hold?.layer || hold?.index !== player.hold?.index)
+      player.setHold(hold);
     paint();
   });
 
   let frame = 0;
   const loop = () => {
     timeline.draw();
-    if (panel.el.classList.contains('open')) panel.update(store.state);
+    editor.update(store.state);
     frame = player.playing ? requestAnimationFrame(loop) : 0;
   };
   player.onChange = () => {
