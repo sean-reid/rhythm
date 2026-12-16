@@ -5,6 +5,7 @@ import {
   BEATS,
   type Beats,
   copyStepToAll,
+  layerSize,
   LIMITS,
   type Matrix,
   removeLevel,
@@ -28,11 +29,13 @@ function indices(n: number): string[] {
   return Array.from({ length: n }, (_, i) => String(i));
 }
 
-function selectionKey(s: Selection): string {
-  if (!s) return '';
-  if (s.kind === 'root') return 'root';
-  if (s.kind === 'node') return `node:${s.level}:${s.node}`;
-  return `atom:${s.atom}`;
+/** Identifies the panel's structure; the panel is rebuilt when it changes and refreshed otherwise. */
+function panelKey({ selection: sel, piece }: State): string {
+  if (!sel) return '';
+  if (sel.kind === 'atom') return `atom:${sel.atom}:${piece.voices.join()}`;
+  const layer = sel.kind === 'node' ? sel.level : piece.levels.length;
+  const node = sel.kind === 'node' ? sel.node : 'root';
+  return `${node}:${layer}:${piece.levels.length}:${layerSize(piece, layer)}`;
 }
 
 /** Side panel (bottom sheet on narrow screens) editing whatever is selected in the lanes. */
@@ -220,7 +223,7 @@ export function editor(store: Store, player: Player) {
   }
 
   function update(s: State): void {
-    const k = selectionKey(s.selection);
+    const k = panelKey(s);
     root.classList.toggle('open', s.selection !== null);
     if (k !== key) {
       key = k;
