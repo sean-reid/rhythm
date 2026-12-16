@@ -88,7 +88,7 @@ export function header(store: Store, player: Player) {
     swing.set(Math.round(s.piece.swing * 100));
     kit.set(s.piece.kit);
     seed.textContent = s.piece.seed.toString(16).padStart(8, '0');
-    play.textContent = player.loading ? 'loading' : player.playing ? 'stop' : 'play';
+    play.textContent = player.loading ? 'loading' : player.playing ? 'pause' : 'play';
     play.setAttribute('aria-pressed', String(player.playing));
   }
 
@@ -147,7 +147,7 @@ export function footer(store: Store) {
             }),
             button('x', () => store.edit((p) => removeVoice(p, i)), {
               'aria-label': `remove ${v}`,
-              disabled: s.piece.voices.length <= LIMITS.voices.min ? 'true' : '',
+              disabled: s.piece.voices.length <= LIMITS.voices.min,
             }),
           ),
         );
@@ -191,7 +191,7 @@ export function overlays(store: Store) {
       'dl',
       {},
       ...[
-        ['space', 'play or stop'],
+        ['space', 'play or pause'],
         ['r', 'reroll seed'],
         ['n', 'new piece'],
         ['l', 'add level'],

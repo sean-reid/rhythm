@@ -27,7 +27,7 @@ export function clear(node: Element): void {
 export function button(
   label: string,
   onClick: () => void,
-  attrs: Record<string, string> = {},
+  attrs: Record<string, string | boolean> = {},
 ): HTMLButtonElement {
   return el('button', { type: 'button', text: label, click: onClick, ...attrs });
 }
@@ -44,14 +44,15 @@ export function segmented<T extends string | number>(
       type: 'button',
       text: String(o),
       'aria-pressed': String(o === value),
-      click: () => onChange(o),
+      click: () => {
+        set(o);
+        onChange(o);
+      },
     }),
   );
   const root = el('div', { class: 'segmented', role: 'group', 'aria-label': label }, ...buttons);
-  return {
-    el: root,
-    set(v) {
-      buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(options[i] === v)));
-    },
-  };
+  function set(v: T): void {
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(options[i] === v)));
+  }
+  return { el: root, set };
 }
