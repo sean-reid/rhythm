@@ -15,7 +15,7 @@ export function bindKeys(store: Store, player: Player): void {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     switch (e.key) {
       case ' ':
-        void player.toggle();
+        if (!e.repeat) void player.toggle();
         break;
       case 'r':
         store.edit((p) => rerollPiece(p, randomSeed()));

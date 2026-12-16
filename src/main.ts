@@ -53,6 +53,8 @@ async function boot(): Promise<void> {
     if (player.playing && frame === 0) frame = requestAnimationFrame(loop);
   };
 
+  player.onError = () => store.notify('sounds failed to load, try again', 4000);
+
   bindKeys(store, player);
   syncLocation(piece);
   paint();
