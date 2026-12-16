@@ -58,9 +58,11 @@ export class Store {
     return () => this.listeners.delete(fn);
   }
 
+  /** The root is the whole piece, so selecting it ends a loop. */
   set(patch: Partial<State>): void {
     const prev = this.state;
-    this.state = { ...prev, ...patch };
+    const next = { ...prev, ...patch };
+    this.state = next.selection.kind === 'root' ? { ...next, loop: false } : next;
     for (const fn of this.listeners) fn(this.state, prev);
   }
 

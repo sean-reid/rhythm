@@ -89,7 +89,7 @@ export function transport(store: Store, player: Player) {
     play.setAttribute('aria-pressed', String(player.playing));
     const loopable = s.selection.kind !== 'root';
     loop.disabled = !loopable;
-    loop.setAttribute('aria-pressed', String(s.loop && loopable));
+    loop.setAttribute('aria-pressed', String(s.loop));
     loop.title = loopable
       ? `repeat ${selectionName(s.selection)}`
       : 'pick a pattern or a level to loop it';
