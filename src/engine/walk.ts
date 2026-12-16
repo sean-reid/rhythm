@@ -13,6 +13,12 @@ export interface WalkState {
   counters: number[];
 }
 
+/** Keeps the walk on one atom (layer 0) or inside one node of levels[layer - 1]. */
+export interface Hold {
+  layer: number;
+  index: number;
+}
+
 /**
  * Every draw is uniform(seed, t, level), so a state at time t is a pure
  * function of the matrices and the seed. Editing a matrix changes the future
@@ -28,7 +34,7 @@ export function initialState(p: Piece): WalkState {
   };
 }
 
-export function advance(p: Piece, s: WalkState): WalkState {
+export function advance(p: Piece, s: WalkState, hold: Hold | null = null): WalkState {
   const t = s.t + 1;
   const counters = s.counters.slice();
   const nodes = s.nodes.slice();
@@ -42,11 +48,21 @@ export function advance(p: Piece, s: WalkState): WalkState {
   for (let k = rolled; k >= 0; k--) {
     const above =
       k + 1 < p.levels.length ? at(at(p.levels, k + 1).nodes, at(nodes, k + 1)) : p.root;
-    nodes[k] = sample(at(above, at(nodes, k)), uniform(p.seed, t, k + 1));
+    nodes[k] =
+      hold?.layer === k + 1
+        ? hold.index
+        : sample(at(above, at(nodes, k)), uniform(p.seed, t, k + 1));
   }
   const matrix = at(at(p.levels, 0).nodes, at(nodes, 0));
-  const atom = sample(at(matrix, s.atom), uniform(p.seed, t, 0));
+  const atom = hold?.layer === 0 ? hold.index : sample(at(matrix, s.atom), uniform(p.seed, t, 0));
   return { t, atom, nodes, counters };
+}
+
+/** Move a state onto what is being held. */
+export function settle(s: WalkState, hold: Hold | null): WalkState {
+  if (!hold) return s;
+  if (hold.layer === 0) return { ...s, atom: hold.index };
+  return { ...s, nodes: s.nodes.map((n, k) => (k === hold.layer - 1 ? hold.index : n)) };
 }
 
 /** Clamp a state to a piece whose shape changed under it (pool or level edits). */

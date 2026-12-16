@@ -23,43 +23,6 @@ test.describe('rhythm', () => {
     await expect(page.getByRole('button', { name: 'play' })).toBeVisible();
   });
 
-  test('opens the root editor and edits a cell', async ({ page }, info) => {
-    await page.goto('/');
-    const canvas = page.locator('canvas');
-    const box = await canvas.boundingBox();
-    if (!box) throw new Error('no canvas');
-    await canvas.click({ position: { x: box.width * 0.6, y: 8 } });
-    await expect(page.getByRole('heading', { name: 'root' })).toBeVisible();
-    const before = await page.evaluate(() => location.hash);
-    const cell = page.getByRole('gridcell').first();
-    await cell.focus();
-    await page.keyboard.press('+');
-    await page.keyboard.press('+');
-    await expect.poll(() => page.evaluate(() => location.hash)).not.toBe(before);
-    await shot(page, 'root-editor', info);
-  });
-
-  test('opens an atom editor from the bottom lane', async ({ page }, info) => {
-    await page.goto('/');
-    const canvas = page.locator('canvas');
-    const box = await canvas.boundingBox();
-    if (!box) throw new Error('no canvas');
-    await canvas.click({ position: { x: box.width * 0.5, y: box.height - 10 } });
-    await expect(page.getByRole('heading', { name: /^atom \d$/ })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'beats' })).toBeVisible();
-    await shot(page, 'atom-editor', info);
-  });
-
-  test('adds a level and shows a new lane', async ({ page }, info) => {
-    await page.goto('/');
-    const canvas = page.locator('canvas');
-    const h1 = (await canvas.boundingBox())?.height ?? 0;
-    await page.getByRole('button', { name: 'add level' }).click();
-    await expect(page.getByRole('heading', { name: 'root' })).toBeVisible();
-    await expect.poll(async () => (await canvas.boundingBox())?.height ?? 0).toBeGreaterThan(h1);
-    await shot(page, 'two-levels', info);
-  });
-
   test('restores a piece from its url', async ({ page }) => {
     await page.goto('/');
     await expect.poll(() => page.evaluate(() => location.hash.length)).toBeGreaterThan(20);

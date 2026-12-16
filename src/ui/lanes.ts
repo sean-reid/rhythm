@@ -3,18 +3,17 @@ import { type Entry, entriesUntil, stepsFor } from '../audio/timeline';
 import { at, atomSteps } from '../engine';
 import type { Selection, Store } from '../store';
 import { el } from './dom';
+import { levelName, ordinal, STRENGTH_ALPHA, VOICE_COLOR } from './names';
 
-const LABEL_W = 48;
-const ROOT_H = 18;
-const META_H = 30;
-const ATOM_HEAD = 16;
-const VOICE_H = 12;
-const PLAYHEAD = 0.3;
+const LABEL_W = 60;
+const META_H = 24;
+const ATOM_HEAD = 18;
+const PLAYHEAD = 0.18;
+const FONT = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
 
 interface Geometry {
   width: number;
   height: number;
-  metaH: number;
   voiceH: number;
   laneTop: number[];
   atomTop: number;
@@ -24,17 +23,18 @@ interface Geometry {
   now: number;
 }
 
-/** Scrolling timeline: one lane per level, slowest on top, the atom step grid at the bottom. */
+/** Scrolling timeline: one lane per level, slowest on top, the patterns at the bottom. */
 export function lanes(store: Store, player: Player) {
-  const canvas = el('canvas', { role: 'img', 'aria-label': 'timeline of levels and atoms' });
+  const canvas = el('canvas', { role: 'img', 'aria-label': 'timeline of levels and patterns' });
   const root = el('section', { class: 'lanes' }, canvas);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('canvas unavailable');
   const ctx: CanvasRenderingContext2D = context;
 
-  const css = (name: string) => getComputedStyle(root).getPropertyValue(name).trim();
-  let colors = { fg: '#e6e6e6', dim: '#7a7a7a', line: '#2a2a2a', accent: '#ff4a1c', bg: '#0e0e0e' };
+  let colors = { fg: '', dim: '', line: '', accent: '', bg: '' };
   const readColors = () => {
+    const style = getComputedStyle(root);
+    const css = (name: string) => style.getPropertyValue(name).trim();
     colors = {
       fg: css('--fg'),
       dim: css('--dim'),
@@ -47,27 +47,18 @@ export function lanes(store: Store, player: Player) {
   function geometry(): Geometry {
     const { piece } = store.state;
     const width = root.clientWidth;
+    const voiceH = width < 600 ? 11 : 15;
     const levels = piece.levels.length;
-    const base = ROOT_H + levels * META_H + ATOM_HEAD + piece.voices.length * VOICE_H;
-    const scale = Math.min(2.4, Math.max(1, (root.clientHeight - 16) / base));
-    const metaH = Math.round(META_H * scale);
-    const voiceH = Math.round(VOICE_H * scale);
-    const laneTop: number[] = [];
-    let y = ROOT_H;
-    for (let k = levels - 1; k >= 0; k--) {
-      laneTop[k] = y;
-      y += metaH;
-    }
+    const atomTop = levels * META_H;
     const atomH = ATOM_HEAD + piece.voices.length * voiceH;
     const visibleBeats = width < 600 ? 10 : width < 1000 ? 18 : 26;
     const pxPerBeat = (width - LABEL_W) / visibleBeats;
     return {
       width,
-      height: y + atomH,
-      metaH,
+      height: atomTop + atomH,
       voiceH,
-      laneTop,
-      atomTop: y,
+      laneTop: piece.levels.map((_, k) => (levels - 1 - k) * META_H),
+      atomTop,
       atomH,
       pxPerSec: (pxPerBeat * piece.bpm) / 60,
       x0: LABEL_W + (width - LABEL_W) * PLAYHEAD,
@@ -79,7 +70,7 @@ export function lanes(store: Store, player: Player) {
     const left = g.now - (g.x0 - LABEL_W) / g.pxPerSec;
     const right = g.now + (g.width - g.x0) / g.pxPerSec;
     const past = player.played.filter((e) => e.start + e.duration > left);
-    return [...past, ...entriesUntil(store.state.piece, player.head, right)];
+    return [...past, ...entriesUntil(store.state.piece, player.head, right, player.hold)];
   }
 
   const xAt = (g: Geometry, t: number) => g.x0 + (t - g.now) * g.pxPerSec;
@@ -90,7 +81,6 @@ export function lanes(store: Store, player: Player) {
     level: number,
     index: number,
   ): boolean {
-    if (!sel) return false;
     if (kind === 'atom') return sel.kind === 'atom' && sel.atom === index;
     return sel.kind === 'node' && sel.level === level && sel.node === index;
   }
@@ -111,25 +101,15 @@ export function lanes(store: Store, player: Player) {
     ctx.clearRect(0, 0, g.width, g.height);
     const { piece, selection } = store.state;
     const entries = visible(g);
-    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    const { muted, solo } = store.state;
+    const audible = (v: number) => !muted[v] && (solo === null || solo === v);
+    ctx.font = FONT;
     ctx.textBaseline = 'middle';
-
-    ctx.fillStyle = colors.dim;
-    ctx.fillText('root', 4, ROOT_H / 2);
-    ctx.fillStyle = 'rgba(230,230,230,0.08)';
-    ctx.fillRect(LABEL_W, 2, g.width - LABEL_W, ROOT_H - 4);
-    if (selection?.kind === 'root') {
-      ctx.strokeStyle = colors.fg;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(LABEL_W + 0.5, 2.5, g.width - LABEL_W - 1, ROOT_H - 5);
-    }
-    ctx.fillStyle = colors.dim;
-    ctx.fillText(`walks L${piece.levels.length}`, LABEL_W + 5, ROOT_H / 2);
 
     for (let k = piece.levels.length - 1; k >= 0; k--) {
       const top = at(g.laneTop, k);
       ctx.fillStyle = colors.dim;
-      ctx.fillText(`L${k + 1}`, 4, top + g.metaH / 2);
+      ctx.fillText(levelName(k), 12, top + META_H / 2);
       let i = 0;
       while (i < entries.length) {
         const e = at(entries, i);
@@ -145,11 +125,11 @@ export function lanes(store: Store, player: Player) {
         const shade = 0.12 + (0.3 * (node + 1)) / count;
         ctx.globalAlpha = past ? 0.55 : 1;
         ctx.fillStyle = `rgba(230,230,230,${shade.toFixed(3)})`;
-        ctx.fillRect(xa, top + 3, Math.max(0, xb - xa - 1), g.metaH - 6);
+        ctx.fillRect(xa, top + 3, Math.max(0, xb - xa - 1), META_H - 6);
         if (isSelected(selection, 'node', k, node)) {
           ctx.strokeStyle = colors.fg;
           ctx.lineWidth = 1;
-          ctx.strokeRect(xa + 0.5, top + 3.5, Math.max(0, xb - xa - 2), g.metaH - 7);
+          ctx.strokeRect(xa + 0.5, top + 3.5, Math.max(0, xb - xa - 2), META_H - 7);
         }
         if (isNow) {
           ctx.fillStyle = colors.accent;
@@ -159,12 +139,12 @@ export function lanes(store: Store, player: Player) {
           const em = at(entries, m);
           if (m > i && at(em.state.counters, k) === 0) {
             ctx.fillStyle = colors.bg;
-            ctx.fillRect(xAt(g, em.start) - 1, top + 3, 1, g.metaH - 6);
+            ctx.fillRect(xAt(g, em.start) - 1, top + 3, 1, META_H - 6);
           }
         }
         if (xb - xa > 18) {
           ctx.fillStyle = colors.fg;
-          ctx.fillText(String(node), xa + 5, top + g.metaH / 2);
+          ctx.fillText(ordinal(node), xa + 5, top + META_H / 2);
         }
         ctx.globalAlpha = 1;
         i = j;
@@ -175,11 +155,13 @@ export function lanes(store: Store, player: Player) {
     ctx.fillStyle = colors.line;
     ctx.fillRect(LABEL_W, top, g.width - LABEL_W, 1);
     ctx.fillStyle = colors.dim;
-    ctx.fillText('atoms', 4, top + ATOM_HEAD / 2);
+    ctx.fillText('pattern', 12, top + ATOM_HEAD / 2);
     piece.voices.forEach((v, r) => {
-      ctx.fillStyle = colors.dim;
-      ctx.fillText(v.slice(0, 5), 4, top + ATOM_HEAD + r * g.voiceH + g.voiceH / 2);
+      ctx.fillStyle = VOICE_COLOR[v];
+      ctx.globalAlpha = audible(r) ? 1 : 0.35;
+      ctx.fillText(v.slice(0, 6), 12, top + ATOM_HEAD + r * g.voiceH + g.voiceH / 2);
     });
+    ctx.globalAlpha = 1;
     for (const e of entries) {
       const atom = at(piece.atoms, e.state.atom);
       const steps = stepsFor(piece, e.state.atom);
@@ -197,20 +179,21 @@ export function lanes(store: Store, player: Player) {
       ctx.fillStyle = colors.line;
       ctx.fillRect(xa, top, 1, g.atomH);
       ctx.fillStyle = isSelected(selection, 'atom', 0, e.state.atom) ? colors.fg : colors.dim;
-      ctx.fillText(String(e.state.atom), xa + 4, top + ATOM_HEAD / 2);
+      ctx.fillText(ordinal(e.state.atom), xa + 4, top + ATOM_HEAD / 2);
       const cw = w / n;
       for (let r = 0; r < steps.length; r++) {
         const row = at(steps, r);
+        ctx.fillStyle = VOICE_COLOR[at(piece.voices, r)];
+        const shown = (past ? 0.5 : 1) * (audible(r) ? 1 : 0.25);
         for (let s = 0; s < n; s++) {
           const v = row[s] ?? 0;
           if (v === 0) continue;
-          const alpha = v === 1 ? 0.3 : v === 2 ? 0.62 : 1;
-          ctx.fillStyle = `rgba(230,230,230,${alpha})`;
+          ctx.globalAlpha = shown * (STRENGTH_ALPHA[v] ?? 1);
           ctx.fillRect(
             xa + s * cw + 1,
             top + ATOM_HEAD + r * g.voiceH + 1,
             Math.max(1, cw - 2),
-            VOICE_H - 2,
+            g.voiceH - 2,
           );
         }
       }
@@ -230,25 +213,26 @@ export function lanes(store: Store, player: Player) {
 
   function hit(x: number, y: number): Selection | undefined {
     const g = geometry();
-    if (y < ROOT_H) return { kind: 'root' };
-    if (x < LABEL_W) return undefined;
     const t = g.now + (x - g.x0) / g.pxPerSec;
-    const entries = visible(g);
-    const e = entries.find((en) => en.start <= t && en.start + en.duration > t);
+    const e =
+      x < LABEL_W
+        ? player.current()
+        : visible(g).find((en) => en.start <= t && en.start + en.duration > t);
     if (!e) return undefined;
     if (y >= g.atomTop) return { kind: 'atom', atom: e.state.atom };
-    for (let k = 0; k < g.laneTop.length; k++) {
-      const top = at(g.laneTop, k);
-      if (y >= top && y < top + g.metaH)
-        return { kind: 'node', level: k, node: at(e.state.nodes, k) };
-    }
-    return undefined;
+    const level = g.laneTop.findIndex((top) => y >= top && y < top + META_H);
+    return level < 0 ? undefined : { kind: 'node', level, node: at(e.state.nodes, level) };
   }
 
-  canvas.addEventListener('click', (ev) => {
+  /** Blocks move while playing, so a click picks what was there when it went down. */
+  let pressed: Selection | undefined;
+  canvas.addEventListener('pointerdown', (ev) => {
     const r = canvas.getBoundingClientRect();
-    const sel = hit(ev.clientX - r.left, ev.clientY - r.top);
-    if (sel !== undefined) store.select(sel);
+    pressed = hit(ev.clientX - r.left, ev.clientY - r.top);
+  });
+  canvas.addEventListener('click', () => {
+    if (pressed) store.select(pressed);
+    pressed = undefined;
   });
 
   new ResizeObserver(() => draw()).observe(root);

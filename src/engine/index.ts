@@ -1,5 +1,6 @@
 export * from './atom';
 export * from './codec';
+export * from './feel';
 export * from './matrix';
 export * from './midi';
 export * from './piece';

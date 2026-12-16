@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addLevel, createPiece, setDwell } from './piece';
-import { advance, conform, initialState, sequence } from './walk';
+import { advance, conform, initialState, sequence, settle } from './walk';
 
 describe('walk', () => {
   it('replays exactly from the seed', () => {
@@ -68,5 +68,29 @@ describe('walk', () => {
     expect(c.atom).toBe(p.atoms.length - 1);
     expect(c.nodes[0]).toBe((p.levels[0]?.nodes.length ?? 1) - 1);
     expect(c.counters[0]).toBe((p.levels[0]?.dwell ?? 1) - 1);
+  });
+
+  it('holds an atom or a node and then walks on', () => {
+    const p = setDwell(addLevel(createPiece(17)), 0, 1);
+    for (const hold of [
+      { layer: 0, index: 3 },
+      { layer: 1, index: 2 },
+      { layer: 2, index: 1 },
+    ]) {
+      const held = (s: ReturnType<typeof initialState>) =>
+        hold.layer === 0 ? s.atom : s.nodes[hold.layer - 1];
+      let s = settle(initialState(p), hold);
+      expect(held(s)).toBe(hold.index);
+      for (let i = 0; i < 100; i++) {
+        s = advance(p, s, hold);
+        expect(held(s)).toBe(hold.index);
+      }
+      const after = new Set<number | undefined>();
+      for (let i = 0; i < 200; i++) {
+        s = advance(p, s);
+        after.add(held(s));
+      }
+      expect(after.size).toBeGreaterThan(1);
+    }
   });
 });

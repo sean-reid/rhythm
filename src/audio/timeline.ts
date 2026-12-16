@@ -1,4 +1,4 @@
-import type { Piece, WalkState } from '../engine';
+import type { Hold, Piece, WalkState } from '../engine';
 import { advance, at, atomHits, beatsToSeconds, renderAtom } from '../engine';
 
 /** One occurrence of an atom in the played sequence, positioned in context seconds. */
@@ -26,17 +26,23 @@ export function entryFor(piece: Piece, state: WalkState, start: number): Entry {
   return { state, start, duration: beatsToSeconds(atom.beats, piece.bpm) };
 }
 
-export function nextEntry(piece: Piece, e: Entry): Entry {
-  return entryFor(piece, advance(piece, e.state), e.start + e.duration);
+export function nextEntry(piece: Piece, e: Entry, hold: Hold | null = null): Entry {
+  return entryFor(piece, advance(piece, e.state, hold), e.start + e.duration);
 }
 
 /** Entries from `from` (inclusive) until one starts at or after `until` seconds. */
-export function entriesUntil(piece: Piece, from: Entry, until: number, max = 512): Entry[] {
+export function entriesUntil(
+  piece: Piece,
+  from: Entry,
+  until: number,
+  hold: Hold | null = null,
+  max = 512,
+): Entry[] {
   const out: Entry[] = [];
   let e = from;
   while (e.start < until && out.length < max) {
     out.push(e);
-    e = nextEntry(piece, e);
+    e = nextEntry(piece, e, hold);
   }
   return out;
 }

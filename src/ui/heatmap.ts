@@ -1,5 +1,5 @@
 import type { Matrix } from '../engine';
-import { el } from './dom';
+import { el, slider } from './dom';
 
 export interface HeatmapOpts {
   matrix: Matrix;
@@ -12,7 +12,10 @@ export interface HeatmapOpts {
 
 const DRAG_PX = 160;
 
-/** Row-stochastic matrix editor: shade is probability, vertical drag changes a cell. */
+/**
+ * Row-stochastic matrix editor: the fill is probability. A mouse drags a cell up
+ * or down; any pointer or key can pick a cell and use the slider under the grid.
+ */
 export function heatmap(opts: HeatmapOpts): {
   el: HTMLElement;
   update(m: Matrix, current?: number): void;
@@ -44,6 +47,26 @@ export function heatmap(opts: HeatmapOpts): {
     cell.setAttribute('aria-label', label(i, j));
   };
 
+  let picked = { i: 0, j: 0 };
+  const pickedName = () => `${opts.rowLabels[picked.i] ?? ''} → ${opts.colLabels[picked.j] ?? ''}`;
+  const fine = slider({
+    label: 'selected cell',
+    min: 0,
+    max: 100,
+    step: 1,
+    value: 0,
+    format: (v) => `${v}%`,
+    onChange: (v) => opts.onChange(picked.i, picked.j, v / 100),
+  });
+  const fineName = fine.el.querySelector('span');
+  const pick = (i: number, j: number) => {
+    cells[picked.i]?.[picked.j]?.classList.remove('hm-picked');
+    picked = { i, j };
+    cells[i]?.[j]?.classList.add('hm-picked');
+    if (fineName) fineName.textContent = pickedName();
+    fine.set(Math.round((matrix[i]?.[j] ?? 0) * 100));
+  };
+
   const focus = (i: number, j: number) => {
     const cell = cells[Math.max(0, Math.min(n - 1, i))]?.[Math.max(0, Math.min(n - 1, j))];
     cell?.focus();
@@ -68,6 +91,8 @@ export function heatmap(opts: HeatmapOpts): {
       let startValue = 0;
       let dragging = false;
       cell.addEventListener('pointerdown', (e) => {
+        pick(i, j);
+        if (e.pointerType === 'touch') return;
         dragging = true;
         startY = e.clientY;
         startValue = matrix[i]?.[j] ?? 0;
@@ -120,6 +145,7 @@ export function heatmap(opts: HeatmapOpts): {
         e.preventDefault();
       });
       cell.addEventListener('focus', () => {
+        pick(i, j);
         for (const r of cells) for (const c of r) c.tabIndex = -1;
         cell.tabIndex = 0;
       });
@@ -136,13 +162,16 @@ export function heatmap(opts: HeatmapOpts): {
     }
   };
   paintAll();
+  pick(0, 0);
 
   return {
-    el: grid,
+    el: el('div', { class: 'matrix' }, grid, fine.el),
     update(m, cur) {
+      if (m === matrix && cur === current) return;
       matrix = m;
       current = cur;
       paintAll();
+      pick(picked.i, picked.j);
     },
   };
 }
