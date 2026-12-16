@@ -1,5 +1,5 @@
-import type { Piece, VoiceName, WalkState } from '../engine';
-import { at, conform, initialState } from '../engine';
+import type { Hold, Piece, VoiceName, WalkState } from '../engine';
+import { at, conform, initialState, settle } from '../engine';
 import { scheduleHit } from './hit';
 import { loadKit, type Sample } from './kit';
 import { type Entry, entryFor, entryHits, nextEntry } from './timeline';
@@ -28,6 +28,7 @@ export class Player {
   private timer: ReturnType<typeof setInterval> | null = null;
   private piece: Piece;
   private mix: Mix = { muted: [], solo: null };
+  hold: Hold | null = null;
   /** Next entry to begin. */
   head: Entry;
   /** Entries already begun, oldest first, trimmed as they fall off the visible past. */
@@ -71,6 +72,18 @@ export class Player {
     this.head = entryFor(piece, state, this.head.start);
     if (this.ctx && (voicesChanged || kitChanged)) void this.loadSamples();
     if (voicesChanged) this.ensureVoiceGains();
+  }
+
+  /** Loop one atom or node from the next entry on, or let the walk continue with null. */
+  setHold(hold: Hold | null): void {
+    this.hold = hold;
+    this.head = entryFor(this.piece, settle(this.head.state, hold), this.head.start);
+  }
+
+  /** The entry under the playhead. */
+  current(): Entry {
+    const now = this.now();
+    return this.played.findLast((e) => e.start <= now && e.start + e.duration > now) ?? this.head;
   }
 
   setMix(mix: Mix): void {
@@ -133,7 +146,7 @@ export class Player {
   rewind(): void {
     this.silence();
     const start = this.playing ? (this.ctx?.currentTime ?? 0) + START_DELAY : this.pausedAt;
-    this.head = entryFor(this.piece, initialState(this.piece), start);
+    this.head = entryFor(this.piece, settle(initialState(this.piece), this.hold), start);
     this.played = [];
     this.scheduledTo = start;
     this.onChange?.();
@@ -231,7 +244,7 @@ export class Player {
     let begun = false;
     while (this.head.start < horizon) {
       this.played.push(this.head);
-      this.head = nextEntry(this.piece, this.head);
+      this.head = nextEntry(this.piece, this.head, this.hold);
       begun = true;
     }
     for (const e of this.played) {
