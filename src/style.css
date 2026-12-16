@@ -383,7 +383,6 @@ main {
   padding: 0 8px;
   text-align: left;
   color: var(--voice);
-  border-left: 3px solid var(--voice);
 }
 
 .voice .voice-name[aria-pressed='true'] {
