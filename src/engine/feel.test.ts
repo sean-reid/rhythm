@@ -1,12 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { decodePiece, encodePiece } from './codec';
-import { feelOf, setFeel, withFeel } from './feel';
+import { feelOf, setFeel, stationary, withFeel } from './feel';
 import { createPiece } from './piece';
 import { at } from './util';
 
 const chain = (p = createPiece(21), atom = 0, voice = 0) => at(at(p.atoms, atom).step, voice);
 
 describe('feel', () => {
+  it('measures chains that hardly move and chains that get stuck', () => {
+    const sticky = [
+      [0.999, 0, 0.001, 0],
+      [0.25, 0.25, 0.25, 0.25],
+      [0.003, 0, 0.997, 0],
+      [0.25, 0.25, 0.25, 0.25],
+    ];
+    expect(stationary(sticky)[0]).toBeCloseTo(0.75, 4);
+    expect(feelOf(withFeel(sticky, 'density', 0.6), 'density')).toBeCloseTo(0.6, 2);
+    const stuck = sticky.map((row, i) => (i === 0 ? [1, 0, 0, 0] : row));
+    expect(feelOf(stuck, 'density')).toBeCloseTo(0, 6);
+    expect(feelOf(withFeel(stuck, 'density', 0.5), 'density')).toBeCloseTo(0.5, 2);
+  });
+
   it('reaches the requested density and accent', () => {
     for (const target of [0.05, 0.3, 0.8]) {
       expect(feelOf(withFeel(chain(), 'density', target), 'density')).toBeCloseTo(target, 2);

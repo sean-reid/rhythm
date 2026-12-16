@@ -9,21 +9,32 @@ export type Feel = (typeof FEELS)[number];
 export const FEEL_RANGE = { min: 0.02, max: 0.98 } as const;
 
 const ACCENT = 3;
+const RESTART = 1e-9;
 /** Keeps an emptied cell recoverable when a control scales it back up. */
 const FLOOR = 1e-3;
 
-/** Long-run share of time a chain spends in each state. */
+/**
+ * Long-run share of time a chain that starts at rest spends in each state, by
+ * eliminating states from the last down. The small restart to rest keeps every
+ * state connected, so chains that get stuck still have one answer.
+ */
 export function stationary(m: Matrix): number[] {
   const n = m.length;
-  let p = m.map(() => 1 / n);
-  for (let i = 0; i < 64; i++) {
-    const next = p.map((x) => x / 2);
-    m.forEach((row, from) =>
-      row.forEach((v, to) => (next[to] = at(next, to) + (at(p, from) * v) / 2)),
-    );
-    p = next;
+  const a = m.map((row) => row.map((v, to) => (to === 0 ? v + RESTART : v)));
+  for (let k = n - 1; k > 0; k--) {
+    const last = at(a, k);
+    let down = 0;
+    for (let j = 0; j < k; j++) down += at(last, j);
+    for (let i = 0; i < k; i++) {
+      const row = at(a, i);
+      const share = at(row, k) / down;
+      row[k] = share;
+      for (let j = 0; j < k; j++) row[j] = at(row, j) + share * at(last, j);
+    }
   }
-  return p;
+  const p = [1];
+  for (let k = 1; k < n; k++) p.push(p.reduce((sum, v, i) => sum + v * at(at(a, i), k), 0));
+  return normalizeRow(p);
 }
 
 export function feelOf(m: Matrix, feel: Feel): number {
