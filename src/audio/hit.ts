@@ -11,7 +11,7 @@ export function scheduleHit(
   sample: Sample,
   time: number,
   strength: Strength,
-): void {
+): AudioBufferSourceNode {
   const src = ctx.createBufferSource();
   src.buffer = sample.buffer;
   const gain = ctx.createGain();
@@ -27,4 +27,5 @@ export function scheduleHit(
   src.connect(gain);
   tail.connect(dest);
   src.start(time, sample.offset);
+  return src;
 }

@@ -16,10 +16,10 @@ test.describe('rhythm', () => {
   test('plays and stops', async ({ page }, info) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'play' }).click();
-    await expect(page.getByRole('button', { name: 'stop' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'pause' })).toBeVisible({ timeout: 15_000 });
     await page.waitForTimeout(1500);
     await shot(page, 'playing', info);
-    await page.getByRole('button', { name: 'stop' }).click();
+    await page.getByRole('button', { name: 'pause' }).click();
     await expect(page.getByRole('button', { name: 'play' })).toBeVisible();
   });
 
