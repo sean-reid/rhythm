@@ -232,6 +232,7 @@ export function lanes(store: Store, player: Player) {
   });
   canvas.addEventListener('click', () => {
     if (pressed) store.select(pressed);
+    pressed = undefined;
   });
 
   new ResizeObserver(() => draw()).observe(root);

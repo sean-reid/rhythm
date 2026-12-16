@@ -60,6 +60,7 @@ test.describe('workspace', () => {
     await open(page);
     const density = page.getByRole('slider', { name: 'density' });
     await named(page, 'pattern 2').click();
+    await density.fill('30');
     const before = Number(await density.inputValue());
     await named(page, 'pattern 1').click();
     await density.fill('50');
@@ -143,5 +144,32 @@ test.describe('workspace', () => {
       await expect(named(page, 'play')).toBeInViewport({ ratio: 1 });
     await named(page, 'hat').click();
     await expect(page.getByRole('heading', { name: 'hat' })).toBeVisible();
+  });
+
+  test('keyboard focus survives a rebuild', async ({ page }) => {
+    await open(page);
+    await named(page, 'snare').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'snare' })).toBeVisible();
+    await expect(named(page, 'snare')).toBeFocused();
+    await named(page, 'more patterns').focus();
+    await page.keyboard.press('Enter');
+    await expect(named(page, 'more patterns')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(named(page, 'more patterns')).toBeDisabled();
+    await expect(named(page, 'patterns')).toBeFocused();
+  });
+
+  test('looping survives removing what is looped', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await open(page);
+    await named(page, 'pattern 6').click();
+    await named(page, 'loop').click();
+    await named(page, 'play').click();
+    await expect(named(page, 'pause')).toBeVisible({ timeout: 15_000 });
+    await named(page, 'fewer patterns').click();
+    await expect.poll(() => playing(page), { timeout: 15_000 }).toBe('pattern 5');
+    expect(errors).toEqual([]);
   });
 });

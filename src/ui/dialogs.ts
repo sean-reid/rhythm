@@ -94,7 +94,12 @@ export function dialogs(store: Store) {
   const all = { keys, export: exp.dialog };
   for (const d of Object.values(all)) {
     d.addEventListener('close', () => store.state.overlay && store.set({ overlay: null }));
-    d.addEventListener('click', (e) => e.target === d && d.close());
+    d.addEventListener('click', (e) => {
+      const r = d.getBoundingClientRect();
+      const inside =
+        e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (e.target === d && !inside) d.close();
+    });
   }
 
   function update(s: State): void {

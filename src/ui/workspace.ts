@@ -36,6 +36,8 @@ function pickIn(layer: number, index: number): Selection {
     : { kind: 'node', level: layer - 1, node: index };
 }
 
+const controlName = (c: Element | null) => c?.getAttribute('aria-label') ?? c?.textContent ?? '';
+
 /** Everything that changes which controls exist; other edits refresh them in place. */
 function structureKey({ selection, piece, voice }: State): string {
   const sizes = piece.levels.map((lv) => lv.nodes.length);
@@ -154,7 +156,7 @@ export function workspace(store: Store, player: Player) {
       sel.kind === 'atom' ? chain(store, s, sel.atom) : levelDetail(store, player, s, sel);
     parts = [pick, rows, form, detail].filter((p) => p !== null);
     const focused = root.contains(document.activeElement)
-      ? document.activeElement?.getAttribute('aria-label')
+      ? controlName(document.activeElement)
       : null;
     root.replaceChildren(
       el('div', { class: 'picker' }, tabs(s), pick?.el),
@@ -165,7 +167,14 @@ export function workspace(store: Store, player: Player) {
         detail.el,
       ),
     );
-    if (focused) root.querySelector<HTMLElement>(`[aria-label="${CSS.escape(focused)}"]`)?.focus();
+    if (focused !== null) restoreFocus(focused);
+  }
+
+  /** Back to the control that had focus, or to the selected tab if it is gone or disabled. */
+  function restoreFocus(name: string): void {
+    const controls = [...root.querySelectorAll<HTMLElement>('button, input, select')];
+    const same = controls.find((c) => controlName(c) === name && !c.matches(':disabled'));
+    (same ?? root.querySelector<HTMLElement>('[aria-pressed="true"]'))?.focus();
   }
 
   function update(s: State): void {
